@@ -2,17 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Home Audio Synthesizer & Pitch Visualizer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Particle Sound Visualizer & Synth</title>
 <style>
   body {
     margin: 0;
-    background: #0a0a0f;
+    background: #07070c;
     color: #fff;
     font-family: system-ui, -apple-system, sans-serif;
     display: flex;
     flex-direction: column;
     height: 100vh;
     overflow: hidden;
+    touch-action: manipulation;
   }
   canvas {
     flex: 1;
@@ -20,60 +22,71 @@
     display: block;
   }
   #controls {
-    background: #14141f;
-    padding: 15px 25px;
-    border-top: 1px solid #2a2a3d;
+    background: #12121c;
+    padding: 12px 16px;
+    border-top: 1px solid #262638;
     display: flex;
     flex-wrap: wrap;
-    gap: 20px;
+    gap: 12px;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
+  }
+  .btn-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
   }
   .control-group {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
   }
   label {
-    font-size: 12px;
+    font-size: 10px;
     text-transform: uppercase;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     color: #8a8aa3;
   }
   select, input[type="range"], button {
-    background: #1f1f2e;
+    background: #1d1d2b;
     color: #fff;
-    border: 1px solid #3a3a52;
-    padding: 8px 12px;
+    border: 1px solid #36364f;
+    padding: 8px 10px;
     border-radius: 6px;
-    font-size: 14px;
+    font-size: 13px;
     cursor: pointer;
   }
-  button#startBtn {
-    background: #4f46e5;
-    border-color: #6366f1;
-    font-weight: bold;
+  button {
+    font-weight: 600;
   }
-  button#startBtn:hover {
-    background: #4338ca;
+  button#synthBtn { background: #4f46e5; border-color: #6366f1; }
+  button#micBtn { background: #0d9488; border-color: #14b8a6; }
+  button#tabBtn { background: #2563eb; border-color: #3b82f6; }
+  button.active-source {
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.4);
+    border-color: #fff;
   }
   .piano {
     display: flex;
-    gap: 4px;
+    gap: 3px;
+    width: 100%;
+    justify-content: center;
+    margin-top: 4px;
   }
   .key {
-    width: 36px;
-    height: 90px;
+    flex: 1;
+    max-width: 48px;
+    height: 68px;
     background: #e2e8f0;
     color: #0f172a;
     border-radius: 0 0 5px 5px;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    padding-bottom: 8px;
+    padding-bottom: 6px;
     font-weight: bold;
-    font-size: 12px;
-    cursor: pointer;
+    font-size: 11px;
     user-select: none;
     transition: transform 0.05s, background 0.1s;
   }
@@ -88,41 +101,53 @@
 <canvas id="visualizer"></canvas>
 
 <div id="controls">
-  <button id="startBtn">Start Audio / Synth</button>
+  <div class="btn-group">
+    <button id="synthBtn">Start Synth</button>
+    <button id="micBtn">Room Mic (Spotify)</button>
+    <button id="tabBtn">Tab Audio (PC)</button>
+  </div>
 
   <div class="control-group">
-    <label>Instrument Group (Waveform)</label>
-    <select id="waveform">
-      <option value="sine">Pure / Sub-Bass (Sine)</option>
-      <option value="triangle" selected>Flute / Warm Keys (Triangle)</option>
-      <option value="sawtooth">Strings / Brass (Sawtooth)</option>
-      <option value="square">Retro Synth / Woodwind (Square)</option>
+    <label>Particle Style</label>
+    <select id="particleMode">
+      <option value="air" selected>Drifting Air Currents</option>
+      <option value="sand">Vibrating Acoustic Sand</option>
     </select>
   </div>
 
   <div class="control-group">
-    <label>Frequency Band / Filter (Hz - MHz Scale)</label>
-    <input type="range" id="filterFreq" min="100" max="12000" value="4000">
+    <label>Synth Instrument</label>
+    <select id="waveform">
+      <option value="sine">Sub-Bass (Sine)</option>
+      <option value="triangle" selected>Warm Keys (Triangle)</option>
+      <option value="sawtooth">Strings / Brass (Saw)</option>
+      <option value="square">Retro Synth (Square)</option>
+    </select>
   </div>
 
   <div class="control-group">
-    <label>Octave / Frequency Shift</label>
+    <label>Filter (Hz)</label>
+    <input type="range" id="filterFreq" min="100" max="12000" value="4000" style="width: 90px;">
+  </div>
+
+  <div class="control-group">
+    <label>Octave</label>
     <select id="octave">
-      <option value="0.5">Low Band (Bass)</option>
-      <option value="1" selected>Mid Band (Standard)</option>
-      <option value="2">High Band (Treble)</option>
+      <option value="0.5">Low</option>
+      <option value="1" selected>Mid</option>
+      <option value="2">High</option>
     </select>
   </div>
 
   <div class="piano" id="piano">
-    <div class="key" data-note="261.63" data-key="a">C<br>(A)</div>
-    <div class="key" data-note="293.66" data-key="s">D<br>(S)</div>
-    <div class="key" data-note="329.63" data-key="d">E<br>(D)</div>
-    <div class="key" data-note="349.23" data-key="f">F<br>(F)</div>
-    <div class="key" data-note="392.00" data-key="g">G<br>(G)</div>
-    <div class="key" data-note="440.00" data-key="h">A<br>(H)</div>
-    <div class="key" data-note="493.88" data-key="j">B<br>(J)</div>
-    <div class="key" data-note="523.25" data-key="k">C5<br>(K)</div>
+    <div class="key" data-note="261.63" data-key="a">C</div>
+    <div class="key" data-note="293.66" data-key="s">D</div>
+    <div class="key" data-note="329.63" data-key="d">E</div>
+    <div class="key" data-note="349.23" data-key="f">F</div>
+    <div class="key" data-note="392.00" data-key="g">G</div>
+    <div class="key" data-note="440.00" data-key="h">A</div>
+    <div class="key" data-note="493.88" data-key="j">B</div>
+    <div class="key" data-note="523.25" data-key="k">C5</div>
   </div>
 </div>
 
@@ -130,16 +155,36 @@
   const canvas = document.getElementById('visualizer');
   const ctx = canvas.getContext('2d');
   let audioCtx, analyser, filter, dataArray, bufferLength;
-  let currentHue = 220;
+  let currentHue = 200;
+  let isAnimating = false;
+  let particles = [];
+  const PARTICLE_COUNT = 220;
 
   function resize() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight - document.getElementById('controls').offsetHeight;
+    initParticles();
   }
   window.addEventListener('resize', resize);
+
+  function initParticles() {
+    particles = [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        baseX: Math.random() * canvas.width,
+        baseY: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 1.5,
+        vy: (Math.random() - 0.5) * 1.5,
+        size: Math.random() * 2.5 + 1,
+        angle: Math.random() * Math.PI * 2
+      });
+    }
+  }
   resize();
 
-  document.getElementById('startBtn').addEventListener('click', () => {
+  function setupAudioContext() {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       analyser = audioCtx.createAnalyser();
@@ -150,13 +195,57 @@
       filter = audioCtx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = document.getElementById('filterFreq').value;
-
-      filter.connect(analyser);
-      analyser.connect(audioCtx.destination);
-
-      document.getElementById('startBtn').textContent = 'Audio Active';
-      document.getElementById('startBtn').style.background = '#10b981';
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    if (!isAnimating) {
+      isAnimating = true;
       draw();
+    }
+  }
+
+  function setActiveButton(btnId) {
+    document.querySelectorAll('.btn-group button').forEach(b => b.classList.remove('active-source'));
+    document.getElementById(btnId).classList.add('active-source');
+  }
+
+  document.getElementById('synthBtn').addEventListener('click', () => {
+    setupAudioContext();
+    filter.disconnect();
+    filter.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    setActiveButton('synthBtn');
+  });
+
+  document.getElementById('micBtn').addEventListener('click', async () => {
+    try {
+      setupAudioContext();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const micSource = audioCtx.createMediaStreamSource(stream);
+      analyser.disconnect();
+      micSource.connect(analyser);
+      setActiveButton('micBtn');
+    } catch (err) {
+      alert('Microphone access was blocked or unavailable. Please allow mic permissions in your browser settings.');
+    }
+  });
+
+  document.getElementById('tabBtn').addEventListener('click', async () => {
+    try {
+      setupAudioContext();
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        alert('No audio shared. Make sure to check "Share tab audio" or "Share system audio" in the popup.');
+        return;
+      }
+      const tabSource = audioCtx.createMediaStreamSource(new MediaStream(audioTracks));
+      analyser.disconnect();
+      tabSource.connect(analyser);
+      setActiveButton('tabBtn');
+    } catch (err) {
+      alert('Tab audio sharing is only supported on desktop/laptop browsers.');
     }
   });
 
@@ -165,13 +254,12 @@
   });
 
   function playNote(baseFreq) {
-    if (!audioCtx) return;
+    if (!audioCtx) {
+      document.getElementById('synthBtn').click();
+    }
     const octave = parseFloat(document.getElementById('octave').value);
     const freq = baseFreq * octave;
     const waveform = document.getElementById('waveform').value;
-
-    // Map musical frequency (pitch) automatically to a color hue (0 - 360)
-    currentHue = ((freq % 400) / 400) * 360;
 
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -189,16 +277,17 @@
     osc.stop(audioCtx.currentTime + 1.2);
   }
 
-  // Click events for piano keys
   document.querySelectorAll('.key').forEach(key => {
-    key.addEventListener('mousedown', () => {
+    const triggerKey = (e) => {
+      e.preventDefault();
       playNote(parseFloat(key.dataset.note));
       key.classList.add('active');
       setTimeout(() => key.classList.remove('active'), 150);
-    });
+    };
+    key.addEventListener('touchstart', triggerKey, { passive: false });
+    key.addEventListener('mousedown', triggerKey);
   });
 
-  // Keyboard events (A through K)
   window.addEventListener('keydown', (e) => {
     const keyEl = document.querySelector(`.key[data-key="${e.key.toLowerCase()}"]`);
     if (keyEl && !e.repeat) {
@@ -212,35 +301,41 @@
     requestAnimationFrame(draw);
     analyser.getByteFrequencyData(dataArray);
 
-    ctx.fillStyle = 'rgba(10, 10, 15, 0.25)';
+    ctx.fillStyle = 'rgba(7, 7, 12, 0.22)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const barWidth = (canvas.width / bufferLength) * 2.2;
-    let x = 0;
-
-    // Detect dominant frequency bin to shift color automatically with any tune
+    let sum = 0;
+    let bassSum = 0;
     let maxVal = 0;
     let maxIndex = 0;
+
     for (let i = 0; i < bufferLength; i++) {
-      if (dataArray[i] > maxVal) {
-        maxVal = dataArray[i];
+      const val = dataArray[i];
+      sum += val;
+      if (i < 12) bassSum += val;
+      if (val > maxVal) {
+        maxVal = val;
         maxIndex = i;
       }
     }
-    if (maxVal > 10) {
-      currentHue = (maxIndex * 8) % 360;
+
+    const bassEnergy = (bassSum / 12) / 255;
+
+    if (maxVal > 15) {
+      const targetHue = (maxIndex * 7) % 360;
+      currentHue += (targetHue - currentHue) * 0.12;
     }
 
-    for (let i = 0; i < bufferLength; i++) {
-      const barHeight = (dataArray[i] / 255) * canvas.height * 0.85;
-      const hue = (currentHue + (i * 1.5)) % 360;
+    const mode = document.getElementById('particleMode').value;
 
-      ctx.fillStyle = `hsl(${hue}, 85%, 55%)`;
-      ctx.fillRect(x, canvas.height - barHeight, barWidth - 2, barHeight);
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const freqBand = dataArray[i % bufferLength] / 255;
 
-      x += barWidth;
-    }
-  }
-</script>
-</body>
-</html>
+      if (mode === 'air') {
+        p.angle += 0.01 + (freqBand * 0.06);
+        const speed = 0.6 + (bassEnergy * 5);
+        p.x += Math.cos(p.angle) * speed + p.vx;
+        p.y += Math.sin(p.angle) * speed + p.vy - (freqBand * 1.5);
+
+        if (p.x < 0) p.x = canvas.width;
