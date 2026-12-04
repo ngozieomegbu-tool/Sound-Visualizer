@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Home Audio Synthesizer & Pitch Visualizer</title>
+<style>
+  body {
+    margin: 0;
+    background: #0a0a0f;
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  canvas {
+    flex: 1;
+    width: 100%;
+    display: block;
+  }
+  #controls {
+    background: #14141f;
+    padding: 15px 25px;
+    border-top: 1px solid #2a2a3d;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #8a8aa3;
+  }
+  select, input[type="range"], button {
+    background: #1f1f2e;
+    color: #fff;
+    border: 1px solid #3a3a52;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button#startBtn {
+    background: #4f46e5;
+    border-color: #6366f1;
+    font-weight: bold;
+  }
+  button#startBtn:hover {
+    background: #4338ca;
+  }
+  .piano {
+    display: flex;
+    gap: 4px;
+  }
+  .key {
+    width: 36px;
+    height: 90px;
+    background: #e2e8f0;
+    color: #0f172a;
+    border-radius: 0 0 5px 5px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 8px;
+    font-weight: bold;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.05s, background 0.1s;
+  }
+  .key:active, .key.active {
+    background: #94a3b8;
+    transform: translateY(2px);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="visualizer"></canvas>
+
+<div id="controls">
+  <button id="startBtn">Start Audio / Synth</button>
+
+  <div class="control-group">
+    <label>Instrument Group (Waveform)</label>
+    <select id="waveform">
+      <option value="sine">Pure / Sub-Bass (Sine)</option>
+      <option value="triangle" selected>Flute / Warm Keys (Triangle)</option>
+      <option value="sawtooth">Strings / Brass (Sawtooth)</option>
+      <option value="square">Retro Synth / Woodwind (Square)</option>
+    </select>
+  </div>
+
+  <div class="control-group">
+    <label>Frequency Band / Filter (Hz - MHz Scale)</label>
+    <input type="range" id="filterFreq" min="100" max="12000" value="4000">
+  </div>
+
+  <div class="control-group">
+    <label>Octave / Frequency Shift</label>
+    <select id="octave">
+      <option value="0.5">Low Band (Bass)</option>
+      <option value="1" selected>Mid Band (Standard)</option>
+      <option value="2">High Band (Treble)</option>
+    </select>
+  </div>
+
+  <div class="piano" id="piano">
+    <div class="key" data-note="261.63" data-key="a">C<br>(A)</div>
+    <div class="key" data-note="293.66" data-key="s">D<br>(S)</div>
+    <div class="key" data-note="329.63" data-key="d">E<br>(D)</div>
+    <div class="key" data-note="349.23" data-key="f">F<br>(F)</div>
+    <div class="key" data-note="392.00" data-key="g">G<br>(G)</div>
+    <div class="key" data-note="440.00" data-key="h">A<br>(H)</div>
+    <div class="key" data-note="493.88" data-key="j">B<br>(J)</div>
+    <div class="key" data-note="523.25" data-key="k">C5<br>(K)</div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('visualizer');
+  const ctx = canvas.getContext('2d');
+  let audioCtx, analyser, filter, dataArray, bufferLength;
+  let currentHue = 220;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight - document.getElementById('controls').offsetHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  document.getElementById('startBtn').addEventListener('click', () => {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      bufferLength = analyser.frequencyBinCount;
+      dataArray = new Uint8Array(bufferLength);
+
+      filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = document.getElementById('filterFreq').value;
+
+      filter.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      document.getElementById('startBtn').textContent = 'Audio Active';
+      document.getElementById('startBtn').style.background = '#10b981';
+      draw();
+    }
+  });
+
+  document.getElementById('filterFreq').addEventListener('input', (e) => {
+    if (filter) filter.frequency.value = e.target.value;
+  });
+
+  function playNote(baseFreq) {
+    if (!audioCtx) return;
+    const octave = parseFloat(document.getElementById('octave').value);
+    const freq = baseFreq * octave;
+    const waveform = document.getElementById('waveform').value;
+
+    // Map musical frequency (pitch) automatically to a color hue (0 - 360)
+    currentHue = ((freq % 400) / 400) * 360;
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = waveform;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+
+    osc.connect(gain);
+    gain.connect(filter);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 1.2);
+  }
+
+  // Click events for piano keys
+  document.querySelectorAll('.key').forEach(key => {
+    key.addEventListener('mousedown', () => {
+      playNote(parseFloat(key.dataset.note));
+      key.classList.add('active');
+      setTimeout(() => key.classList.remove('active'), 150);
+    });
+  });
+
+  // Keyboard events (A through K)
+  window.addEventListener('keydown', (e) => {
+    const keyEl = document.querySelector(`.key[data-key="${e.key.toLowerCase()}"]`);
+    if (keyEl && !e.repeat) {
+      playNote(parseFloat(keyEl.dataset.note));
+      keyEl.classList.add('active');
+      setTimeout(() => keyEl.classList.remove('active'), 150);
+    }
+  });
+
+  function draw() {
+    requestAnimationFrame(draw);
+    analyser.getByteFrequencyData(dataArray);
+
+    ctx.fillStyle = 'rgba(10, 10, 15, 0.25)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const barWidth = (canvas.width / bufferLength) * 2.2;
+    let x = 0;
+
+    // Detect dominant frequency bin to shift color automatically with any tune
+    let maxVal = 0;
+    let maxIndex = 0;
+    for (let i = 0; i < bufferLength; i++) {
+      if (dataArray[i] > maxVal) {
+        maxVal = dataArray[i];
+        maxIndex = i;
+      }
+    }
+    if (maxVal > 10) {
+      currentHue = (maxIndex * 8) % 360;
+    }
+
+    for (let i = 0; i < bufferLength; i++) {
+      const barHeight = (dataArray[i] / 255) * canvas.height * 0.85;
+      const hue = (currentHue + (i * 1.5)) % 360;
+
+      ctx.fillStyle = `hsl(${hue}, 85%, 55%)`;
+      ctx.fillRect(x, canvas.height - barHeight, barWidth - 2, barHeight);
+
+      x += barWidth;
+    }
+  }
+</script>
+</body>
+</html>
